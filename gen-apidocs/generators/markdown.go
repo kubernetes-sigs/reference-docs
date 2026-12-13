@@ -649,8 +649,30 @@ type defClassification struct {
 func (m *MarkdownWriter) classifyDefinitions() map[string]defClassification {
 	out := make(map[string]defClassification, len(m.Config.Definitions.All))
 	m.inlinedByParent = map[string][]*api.Definition{}
+
+	// Only skip d.IsInlined definitions that are actually reachable from an
+	// InToc resource's Inline closure. A non-InToc definition (e.g. Container)
+	// can match _INLINE_DEFINITIONS (marking ContainerStatus.IsInlined=true)
+	// without any InToc page ever emitting it.
+	inlinedInToc := map[string]bool{}
+	var markInlined func(x *api.Definition)
+	markInlined = func(x *api.Definition) {
+		for _, c := range x.Inline {
+			if inlinedInToc[c.Key()] {
+				continue
+			}
+			inlinedInToc[c.Key()] = true
+			markInlined(c)
+		}
+	}
 	for _, d := range m.Config.Definitions.All {
-		if d.IsOldVersion || d.IsInlined || d.InToc {
+		if d.InToc && !d.IsOldVersion {
+			markInlined(d)
+		}
+	}
+
+	for _, d := range m.Config.Definitions.All {
+		if d.IsOldVersion || d.InToc || (d.IsInlined && inlinedInToc[d.Key()]) {
 			out[d.Key()] = defClassification{Mode: classifySkip}
 			continue
 		}
@@ -737,10 +759,11 @@ func (m *MarkdownWriter) linkResources(categories []api.ResourceCategory) {
 
 func (m *MarkdownWriter) linkDefinitions(all map[string]*api.Definition) {
 	for _, d := range all {
-		if d.InToc || d.IsInlined || d.IsOldVersion {
+		if d.InToc || d.IsOldVersion {
 			continue
 		}
-		if m.classifications[d.Key()].Mode == classifyInline {
+		mode := m.classifications[d.Key()].Mode
+		if mode == classifySkip || mode == classifyInline {
 			continue
 		}
 		filename := kebabName(d.Name) + "-" + string(d.Version)

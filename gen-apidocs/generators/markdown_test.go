@@ -370,6 +370,54 @@ func TestClassifyDefinitions(t *testing.T) {
 	}
 }
 
+// TestClassifyDefinitionsNonTocPatternInlined verifies that a definition
+// marked IsInlined by a non-InToc parent (e.g. Container -> ContainerStatus)
+// is not skipped when no InToc resource inlines it via Definition.Inline.
+func TestClassifyDefinitionsNonTocPatternInlined(t *testing.T) {
+	mkDef := func(name string, inToc bool) *api.Definition {
+		return &api.Definition{
+			Name:    name,
+			Group:   api.ApiGroup("core"),
+			Version: api.ApiVersion("v1"),
+			Kind:    api.ApiKind(name),
+			InToc:   inToc,
+		}
+	}
+
+	pod := mkDef("Pod", true)
+	podStatus := mkDef("PodStatus", false)
+	podStatus.IsInlined = true
+	pod.Inline = api.SortDefinitionsByName{podStatus}
+
+	container := mkDef("Container", false)
+	containerStatus := mkDef("ContainerStatus", false)
+	containerStatus.IsInlined = true
+	container.Inline = api.SortDefinitionsByName{containerStatus}
+
+	podStatus.AppearsIn = api.SortDefinitionsByName{pod}
+	containerStatus.AppearsIn = api.SortDefinitionsByName{podStatus}
+
+	all := map[string]*api.Definition{
+		pod.Key():             pod,
+		podStatus.Key():       podStatus,
+		container.Key():       container,
+		containerStatus.Key(): containerStatus,
+	}
+
+	m := &MarkdownWriter{Config: &api.Config{
+		Definitions: api.Definitions{All: all},
+	}}
+	got := m.classifyDefinitions()
+
+	if cls := got[podStatus.Key()]; cls.Mode != classifySkip {
+		t.Fatalf("PodStatus Mode = %v, want classifySkip", cls.Mode)
+	}
+	cls := got[containerStatus.Key()]
+	if cls.Mode != classifyInline || cls.InlineInto != pod {
+		t.Fatalf("ContainerStatus classification = %+v, want classifyInline into Pod", cls)
+	}
+}
+
 // TestLinkMapAliasesInlinedChildren verifies that a definition classified
 // as inline gets a linkMap entry that points at its parent resource page,
 // not at a standalone definitions/ file (which won't exist after Stage 2).
