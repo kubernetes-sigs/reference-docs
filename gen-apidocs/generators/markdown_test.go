@@ -272,6 +272,55 @@ func TestResolveType(t *testing.T) {
 	}
 }
 
+// TestSubjectArrayLink covers the generated field for two API types that share a name.
+func TestSubjectArrayLink(t *testing.T) {
+	rbacSubject := &api.Definition{Name: "Subject", Group: "rbac", Version: "v1", Kind: "Subject"}
+	flowSubject := &api.Definition{Name: "Subject", Group: "flowcontrol", Version: "v1", Kind: "Subject"}
+	roleBinding := &api.Definition{Name: "RoleBinding", Group: "rbac", Version: "v1", Kind: "RoleBinding", InToc: true}
+	clusterRoleBinding := &api.Definition{Name: "ClusterRoleBinding", Group: "rbac", Version: "v1", Kind: "ClusterRoleBinding", InToc: true}
+	flowSchema := &api.Definition{Name: "FlowSchema", Group: "flowcontrol", Version: "v1", Kind: "FlowSchema", InToc: true}
+	roleBinding.Fields = api.Fields{{Name: "subjects", Type: "Subject array", Definition: rbacSubject}}
+	clusterRoleBinding.Fields = api.Fields{{Name: "subjects", Type: "Subject array", Definition: rbacSubject}}
+	rbacSubject.AppearsIn = api.SortDefinitionsByName{roleBinding, clusterRoleBinding}
+	flowSubject.AppearsIn = api.SortDefinitionsByName{flowSchema}
+
+	config := &api.Config{
+		ResourceCategories: []api.ResourceCategory{
+			{Name: "Authorization", Resources: api.Resources{{Name: "RoleBinding", Definition: roleBinding}, {Name: "ClusterRoleBinding", Definition: clusterRoleBinding}}},
+			{Name: "Flow Control", Resources: api.Resources{{Name: "FlowSchema", Definition: flowSchema}}},
+		},
+		Definitions: api.Definitions{All: map[string]*api.Definition{
+			roleBinding.Key(): roleBinding, clusterRoleBinding.Key(): clusterRoleBinding,
+			flowSchema.Key(): flowSchema, rbacSubject.Key(): rbacSubject, flowSubject.Key(): flowSubject,
+		}},
+	}
+	m := &MarkdownWriter{Config: config, linkMap: make(map[string]linkInfo)}
+	m.classifications = m.classifyDefinitions()
+	m.buildLinkMap(config)
+	if m.classifications[rbacSubject.Key()].Mode != classifyStandalone || m.classifications[flowSubject.Key()].Mode != classifyInline {
+		t.Fatal("fixture must place RBAC Subject on a standalone page and FlowControl Subject inline")
+	}
+	for _, resource := range config.ResourceCategories[0].Resources {
+		t.Run(resource.Name, func(t *testing.T) {
+			page := m.buildResourcePage(resource, "authorization")
+			if len(page.ResourceSection.Fields) != 1 {
+				t.Fatalf("got %d fields, want one subjects field", len(page.ResourceSection.Fields))
+			}
+			field := page.ResourceSection.Fields[0]
+			if field.Name != "subjects" || field.Type != "Subject array" || field.TypeHref != "../definitions/subject-v1-rbac#Subject" {
+				t.Errorf("generated field = %+v; want subjects array linked to RBAC Subject", field)
+			}
+			var output bytes.Buffer
+			if err := resourceTemplate.Execute(&output, page); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(output.String(), "../definitions/subject-v1-rbac#Subject") {
+				t.Error("rendered page is missing the RBAC Subject link")
+			}
+		})
+	}
+}
+
 func TestRecordLinkPrecedence(t *testing.T) {
 	m := &MarkdownWriter{linkMap: map[string]linkInfo{}}
 	deployment := &api.Definition{
