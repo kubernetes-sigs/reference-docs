@@ -667,6 +667,15 @@ func LoadConfigFromYAML() (*Config, error) {
 		},
 	}
 
+	dynamicCategory := OperationCategory{
+		Name: "Dynamic Operations",
+		OperationTypes: []OperationType{
+			{Name: "Read Dynamic", Match: "read${group}${version}(Namespaced)?${resource}Dynamic"},
+			{Name: "Patch Dynamic", Match: "patch${group}${version}(Namespaced)?${resource}Dynamic"},
+			{Name: "Replace Dynamic", Match: "replace${group}${version}(Namespaced)?${resource}Dynamic"},
+		},
+	}
+
 	config.OperationCategories = append(
 		[]OperationCategory{
 			writeCategory,
@@ -674,6 +683,7 @@ func LoadConfigFromYAML() (*Config, error) {
 			statusCategory,
 			resizeCategory,
 			ephemeralCategory,
+			dynamicCategory,
 		},
 		config.OperationCategories...,
 	)
