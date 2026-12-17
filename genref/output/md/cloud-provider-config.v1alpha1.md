@@ -51,6 +51,39 @@ If unspecified or 0, ConcurrentNodeSyncs is used instead</p>
 </tbody>
 </table>
 
+## `NodeLifecycleControllerConfiguration`     {#NodeLifecycleControllerConfiguration}
+    
+
+**Appears in:**
+
+- [CloudControllerManagerConfiguration](#cloudcontrollermanager-config-k8s-io-v1alpha1-CloudControllerManagerConfiguration)
+
+
+<p>NodeLifecycleControllerConfiguration contains elements describing CloudNodeLifecycleController.</p>
+
+
+<table class="table">
+<thead><tr><th width="30%">Field</th><th>Description</th></tr></thead>
+<tbody>
+    
+  
+<tr><td><code>NodeMonitorPeriod</code> <B>[Required]</B><br/>
+<a href="https://pkg.go.dev/k8s.io/apimachinery/pkg/apis/meta/v1#Duration"><code>meta/v1.Duration</code></a>
+</td>
+<td>
+   <p>NodeMonitorPeriod is the period for syncing NodeStatus in CloudNodeLifecycleController.</p>
+</td>
+</tr>
+<tr><td><code>ConcurrentNodeLifecycleSyncs</code> <B>[Required]</B><br/>
+<code>int32</code>
+</td>
+<td>
+   <p>ConcurrentNodeLifecycleSyncs is the number of workers for syncing NodeStatus in CloudNodeLifecycleController.</p>
+</td>
+</tr>
+</tbody>
+</table>
+
 ## `ServiceControllerConfiguration`     {#ServiceControllerConfiguration}
     
 
@@ -121,7 +154,7 @@ related features.</p>
 </td>
 </tr>
 <tr><td><code>NodeLifecycleController</code> <B>[Required]</B><br/>
-<code>k8s.io/cloud-provider/controllers/nodelifecycle/config/v1alpha1.NodeLifecycleControllerConfiguration</code>
+<a href="#NodeLifecycleControllerConfiguration"><code>NodeLifecycleControllerConfiguration</code></a>
 </td>
 <td>
    <p>NodeLifecycleController holds configuration for node lifecycle controller
@@ -465,6 +498,18 @@ settings for the proxy server to use when communicating with the apiserver.</p>
 </td>
 <td>
    <p>leaderElection defines the configuration of leader election client.</p>
+</td>
+</tr>
+<tr><td><code>LeaderElectionRecoveryDeadline</code> <B>[Required]</B><br/>
+<a href="https://pkg.go.dev/k8s.io/apimachinery/pkg/apis/meta/v1#Duration"><code>meta/v1.Duration</code></a>
+</td>
+<td>
+   <p>LeaderElectionRecoveryDeadline limits how long a leader keeps trying to
+renew its lease after LeaderElection.RenewDeadline has expired without a
+successful renewal, before it gives up and exits. The deadline starts
+when the renew deadline expires. The zero value, which is the default,
+means no limit. Any other value must be at least one second. Requires
+the LeaderElectionRecovery feature gate.</p>
 </td>
 </tr>
 <tr><td><code>Controllers</code> <B>[Required]</B><br/>
