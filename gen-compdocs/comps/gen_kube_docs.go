@@ -70,18 +70,16 @@ func GenerateFiles(path, module string) error {
 	case "kubeadm":
 		pflag.CommandLine = pflag.NewFlagSet(os.Args[0], pflag.ExitOnError)
 		pflag.CommandLine.SetNormalizeFunc(cliflag.WordSepNormalizeFunc)
-		var allFlags goflag.FlagSet
-		klog.InitFlags(&allFlags)
-		// kubeadm only exposes the supported klog flags. Register them on the
-		// standard flag set before adding that set to pflag so the generated
-		// reference includes the verbosity flag.
-		allFlags.VisitAll(func(f *goflag.Flag) {
+		var klogFlags goflag.FlagSet
+		klog.InitFlags(&klogFlags)
+		// Add only the klog flags kubeadm supports. The process-wide Go flag
+		// set also holds flags from other components, such as cadvisor.
+		klogFlags.VisitAll(func(f *goflag.Flag) {
 			switch f.Name {
 			case "v", "vmodule":
-				goflag.CommandLine.Var(f.Value, f.Name, f.Usage)
+				pflag.CommandLine.AddGoFlag(f)
 			}
 		})
-		pflag.CommandLine.AddGoFlagSet(goflag.CommandLine)
 
 		pflag.Set("logtostderr", "true")
 		// We do not want these flags to show up in --help
